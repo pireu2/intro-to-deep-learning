@@ -8,7 +8,7 @@ class Encoder(nn.Module):
         super().__init__()
 
         # set hyperparams
-        self.latent_dim = latent_dim 
+        self.latent_dim = hparams.get("latent_dim", latent_dim)
         self.input_size = input_size
         self.hparams = hparams
         self.encoder = None
@@ -30,7 +30,15 @@ class Encoder(nn.Module):
         ########################################################################
 
 
-        pass
+        self.encoder = nn.Sequential(
+            nn.Linear(self.input_size, 256),
+            nn.BatchNorm1d(256),
+            nn.ReLU(),
+            nn.Linear(256, 128),
+            nn.BatchNorm1d(128),
+            nn.ReLU(),
+            nn.Linear(128, self.latent_dim),
+        )
 
         ########################################################################
         #                           END OF YOUR CODE                           #
@@ -46,6 +54,7 @@ class Decoder(nn.Module):
         super().__init__()
 
         # set hyperparams
+        latent_dim = hparams.get("latent_dim", latent_dim)
         self.hparams = hparams
         self.decoder = None
 
@@ -54,7 +63,14 @@ class Decoder(nn.Module):
         ########################################################################
 
 
-        pass
+        self.decoder = nn.Sequential(
+            nn.Linear(latent_dim, 128),
+            nn.ReLU(),
+            nn.Linear(128, 256),
+            nn.ReLU(),
+            nn.Linear(256, output_size),
+            nn.Sigmoid()  # Assuming the output is normalized between 0 and 1
+        )
 
         ########################################################################
         #                           END OF YOUR CODE                           #
@@ -85,7 +101,8 @@ class Autoencoder(nn.Module):
         #  of the input.                                                       #
         ########################################################################
 
-        pass
+        latent_vector = self.encoder(x)
+        reconstruction = self.decoder(latent_vector)
 
         ########################################################################
         #                           END OF YOUR CODE                           #
@@ -99,7 +116,7 @@ class Autoencoder(nn.Module):
         # TODO: Define your optimizer.                                         #
         ########################################################################
 
-        pass
+        self.optimizer = torch.optim.Adam(self.parameters(), lr=self.hparams['learning_rate'])
 
         ########################################################################
         #                           END OF YOUR CODE                           #
@@ -129,9 +146,15 @@ class Autoencoder(nn.Module):
         # Hint 4:                                                              #
         # Don't forget to move the data to the correct device!                 #                                     
         ########################################################################
-
-
-        pass
+        self.optimizer.zero_grad()
+        self.train()
+        X = batch
+        X = X.to(self.device)
+        flattened_X = X.view(X.shape[0], -1)
+        reconstruction = self.forward(flattened_X)
+        loss = loss_func(reconstruction, flattened_X)
+        loss.backward()
+        self.optimizer.step()
 
         ########################################################################
         #                           END OF YOUR CODE                           #
@@ -155,7 +178,14 @@ class Autoencoder(nn.Module):
         ########################################################################
 
 
-        pass
+        self.eval()
+        X = batch
+        X = X.to(self.device)
+        flattened_X = X.view(X.shape[0], -1)
+        with torch.no_grad():
+            reconstruction = self.forward(flattened_X)
+            loss = loss_func(reconstruction, flattened_X)
+
 
         ########################################################################
         #                           END OF YOUR CODE                           #
@@ -199,7 +229,12 @@ class Classifier(nn.Module):
         ########################################################################
 
 
-        pass
+        self.model = nn.Sequential(
+            nn.Linear(self.encoder.latent_dim, 64),
+            nn.ReLU(),
+            nn.Dropout(0.2),
+            nn.Linear(64, 10)
+        )
 
         ########################################################################
         #                           END OF YOUR CODE                           #
@@ -221,7 +256,7 @@ class Classifier(nn.Module):
         ########################################################################
 
 
-        pass
+        self.optimizer = torch.optim.Adam(self.parameters(), lr=self.hparams['learning_rate'], weight_decay=1e-4)
 
         ########################################################################
         #                           END OF YOUR CODE                           #
